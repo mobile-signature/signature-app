@@ -23,7 +23,7 @@ const fields = [];        // { id, type, page, x, y, w, h, value, el, aspect }
 const DEFAULT_SIZE = {
   signature: { w: 0.34, h: 0.075 },
   text: { w: 0.3, h: 0.035 },
-  date: { w: 0.22, h: 0.035 },
+  date: { w: 0.22, h: 0.02 },
   // No entry for 'pen' — it is drawn freehand directly on the page rather
   // than tapped-and-placed at a fixed size, so it never uses this table.
 };
@@ -32,6 +32,14 @@ const penSurfaces = []; // one per page: { canvas, ctx, hasInk, drawing, lastPt,
 let mostRecentPenSurface = null; // whichever page Undo/Clear act on
 
 function show(el, on) { el.classList.toggle('hidden', !on); }
+// Always "DD/MM/YYYY" built from the device's own local date fields — never
+// toLocaleDateString(), whose output format (M/D/YYYY, DD/MM/YYYY, etc.)
+// depends on the device/browser's regional settings.
+function formatDateStamp(d = new Date()) {
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `Date : ${dd}/${mm}/${d.getFullYear()}`;
+}
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -284,7 +292,7 @@ $('pages').addEventListener('click', (e) => {
   if (activeTool === 'signature') {
     lastSignature ? placeField('signature', lastSignature) : openPad();
   } else if (activeTool === 'date') {
-    placeField('date', new Date().toLocaleDateString());
+    placeField('date', formatDateStamp());
   } else {
     $('textInput').value = '';
     show($('textSheet'), true);
