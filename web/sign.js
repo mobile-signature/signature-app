@@ -466,6 +466,22 @@ function placeField(type, value, opts = {}) {
   grip.setAttribute('aria-label', 'Resize');
   el.appendChild(grip);
 
+  // Signatures only: stamp the same signature, same spot and size, on every
+  // other page in one tap. Each copy is an ordinary field afterwards — it can
+  // be moved, resized or removed on its own page.
+  if (type === 'signature') {
+    const all = document.createElement('button');
+    all.className = 'all-pages';
+    all.textContent = '⧉';
+    all.title = 'Copy to all pages';
+    all.setAttribute('aria-label', 'Copy to all pages');
+    el.appendChild(all);
+    all.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      copyToAllPages(field);
+    });
+  }
+
   field.el = el;
   paint(field);
   spot.pageEl.querySelector('.overlay').appendChild(el);
@@ -481,6 +497,22 @@ function placeField(type, value, opts = {}) {
   makeResizable(field, grip, spot.pageEl);
 }
 
+function copyToAllPages(src) {
+  let added = 0;
+  for (const pageEl of document.querySelectorAll('#pages .page')) {
+    const page = Number(pageEl.dataset.page);
+    if (page === src.page) continue;
+    // Never stack a second identical signature on a page that already has it.
+    if (fields.some((f) => f.type === 'signature' && f.page === page && f.value === src.value)) continue;
+    pendingSpot = { pageEl, page, x: src.x, y: src.y, w: src.w, h: src.h };
+    placeField('signature', src.value, { aspect: src.aspect });
+    added++;
+  }
+  toast(added
+    ? `Signature added to ${added} more page${added === 1 ? '' : 's'}.`
+    : 'This signature is already on every page.');
+}
+
 function paint(f) {
   Object.assign(f.el.style, {
     left: `${f.x * 100}%`,
@@ -493,7 +525,7 @@ function paint(f) {
 function makeDraggable(field, el, pageEl) {
   let start = null;
   el.addEventListener('pointerdown', (e) => {
-    if (e.target.classList.contains('del') || e.target.classList.contains('grip')) return;
+    if (e.target.classList.contains('del') || e.target.classList.contains('grip') || e.target.classList.contains('all-pages')) return;
     el.setPointerCapture(e.pointerId);
     start = { px: e.clientX, py: e.clientY, x: field.x, y: field.y, rect: pageEl.getBoundingClientRect() };
   });

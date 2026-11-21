@@ -422,6 +422,9 @@ router.post('/documents/purge-files', requireAdmin, (req, res) => {
   }
 
   const targets = db.allDocuments().filter((d) => {
+    // Signed documents only — a pending/unsigned document is never touched,
+    // whatever its date, so a signing link that is still waiting keeps working.
+    if (!d.signedAt) return false;
     const created = new Date(d.createdAt).getTime();
     return created >= from.getTime() && created <= toEnd.getTime();
   });
@@ -430,7 +433,7 @@ router.post('/documents/purge-files', requireAdmin, (req, res) => {
   targets.forEach((d) => revokeTicketsFor(d.id));
   const deleted = db.deleteDocuments(targets.map((d) => d.id));
 
-  console.log(`[licenses] ${deleted} document(s) deleted across all keys (${req.body?.from} to ${req.body?.to})`);
+  console.log(`[licenses] ${deleted} signed document(s) deleted across all keys (${req.body?.from} to ${req.body?.to})`);
   res.json({ ok: true, deleted });
 });
 

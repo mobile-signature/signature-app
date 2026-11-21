@@ -297,6 +297,21 @@ button.block { width: 100%; }
   padding: 0;
   border: 2px solid #fff;
 }
+.field .all-pages {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  padding: 0;
+  border: 2px solid #fff;
+}
 .field .grip {
   position: absolute;
   right: -10px;
