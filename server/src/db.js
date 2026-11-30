@@ -15,7 +15,7 @@ import * as mongo from './store/mongo.js';
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 function emptyDb() {
-  return { documents: [], events: [], licenses: [], revoked: [], activations: [] };
+  return { documents: [], events: [], licenses: [], revoked: [], activations: [], signatures: [] };
 }
 
 function load() {
@@ -233,6 +233,46 @@ export function activationsFor(serial) {
 
 export function allActivations() {
   return [...db.activations].sort((a, b) => String(b.lastSeen).localeCompare(String(a.lastSeen)));
+}
+
+/* ------------------------------------------------------- saved signature */
+
+/**
+ * One saved signature image per workspace (licence serial, or ADMIN), so it
+ * follows the licence to every device and browser instead of living only in
+ * whichever browser it was uploaded from. The workspace is the lookup key
+ * itself, like getDocumentById: no workspace, no signature.
+ */
+export function getSignature(workspace) {
+  if (!workspace) return null;
+  return (db.signatures || []).find((s) => s.serial === workspace) || null;
+}
+
+/**
+ * @param {{ifMissing?: boolean}} opts  ifMissing: create only — never replace
+ *   a signature that is already stored (used when a device backs up its own copy)
+ * @returns {boolean} whether anything was written
+ */
+export function putSignature(workspace, { dataUrl, w, h }, { ifMissing = false } = {}) {
+  if (!workspace) return false;
+  if (!db.signatures) db.signatures = [];
+  const existing = db.signatures.find((s) => s.serial === workspace);
+  if (existing && ifMissing) return false;
+  const row = { serial: workspace, dataUrl, w, h, savedAt: new Date().toISOString() };
+  if (existing) Object.assign(existing, row);
+  else db.signatures.push(row);
+  persist();
+  return true;
+}
+
+export function deleteSignature(workspace) {
+  if (!workspace || !db.signatures) return false;
+  const before = db.signatures.length;
+  db.signatures = db.signatures.filter((s) => s.serial !== workspace);
+  if (db.signatures.length === before) return false;
+  mongo.noteDeleted('signatures', [workspace]);
+  persist();
+  return true;
 }
 
 /* -------------------------------------------------------------- retention */

@@ -26,6 +26,7 @@ const KEY_OF = {
   licenses: (r) => r.serial,
   revoked: (r) => r.serial,
   activations: (r) => `${r.serial}::${r.device}`,
+  signatures: (r) => r.serial,
 };
 
 export const COLLECTIONS = Object.keys(KEY_OF);

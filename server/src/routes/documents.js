@@ -604,6 +604,34 @@ router.post('/documents', requireApiKey, upload.single('file'), async (req, res,
 // Every read below is scoped to req.workspace. A document belonging to another
 // workspace is reported as 404, not 403: "you may not see this" would still
 // confirm that the id exists, which is itself a cross-tenant leak.
+/* -------------------------------------------------------- saved signature */
+
+// The signer's saved signature image, kept per licence so it is available on
+// every device activated with that licence. Reachable only by an activated
+// device, scoped to that device's own workspace: a signing-link recipient has
+// no activation and never sees anyone's signature.
+const MAX_SIGNATURE_CHARS = 3_000_000;
+
+router.get('/my-signature', requireApiKey, (req, res) => {
+  const s = db.getSignature(req.workspace);
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ signature: s ? { dataUrl: s.dataUrl, w: s.w, h: s.h } : null });
+});
+
+router.put('/my-signature', requireApiKey, (req, res) => {
+  const { dataUrl, w, h, ifMissing } = req.body || {};
+  const okImage = typeof dataUrl === 'string' && dataUrl.length <= MAX_SIGNATURE_CHARS &&
+    /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(dataUrl);
+  const okSize = Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 && w <= 10000 && h <= 10000;
+  if (!okImage || !okSize) return res.status(400).json({ error: 'That signature image is not valid.' });
+  const written = db.putSignature(req.workspace, { dataUrl, w, h }, { ifMissing: ifMissing === true });
+  res.json({ ok: true, written });
+});
+
+router.delete('/my-signature', requireApiKey, (req, res) => {
+  res.json({ ok: true, deleted: db.deleteSignature(req.workspace) });
+});
+
 router.get('/documents', requireApiKey, (req, res) => {
   res.json(db.listDocuments(req.workspace).map(publicView));
 });
