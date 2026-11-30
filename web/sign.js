@@ -1,5 +1,5 @@
 import * as pdfjs from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs';
-import { loadSavedSignature } from '/mysignature.js';
+import { loadSavedSignature, savedSignatureUnreadable } from '/mysignature.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc =
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs';
@@ -246,7 +246,7 @@ function sizeForImage(rect, aspect, targetW = 0.34) {
   return { w: targetW, h: clamp(hPx / rect.height, 0.02, 0.9) };
 }
 
-$('pages').addEventListener('click', (e) => {
+$('pages').addEventListener('click', async (e) => {
   // Pen has no tap-to-place step of its own — it draws directly via the
   // pointer handlers wired up in makePenSurface(), so there is nothing for a
   // plain click to do here.
@@ -255,8 +255,17 @@ $('pages').addEventListener('click', (e) => {
   if (!pageEl || e.target.closest('.field')) return;
 
   if (activeTool === 'mysignature') {
+    // The one-time read at page load can come back empty even though a
+    // signature is saved (storage not ready yet, or saved in another tab after
+    // this page opened), so look again at the moment it is actually needed.
+    if (!savedSignature) savedSignature = await loadSavedSignature();
     if (!savedSignature) {
-      return toast('No saved signature on this device yet — add one from "My Signature" in the app, then come back to this link.');
+      return toast(
+        savedSignatureUnreadable()
+          ? 'Your saved signature could not be read just now. Reload this page and try again.'
+          : 'No saved signature in this browser yet — add one from "My Signature" in the app (in this same browser), then come back to this link.',
+        5000,
+      );
     }
     const rect = pageEl.getBoundingClientRect();
     const aspect = savedSignature.w / savedSignature.h;
