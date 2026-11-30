@@ -99,6 +99,26 @@
     </div>
   </div>
 
+  <!-- Saved signature, unlocked with the licence key. Shown only when this
+       browser has no saved signature and is not activated — e.g. a WhatsApp
+       link opened in a different browser from the one the app runs in. Uses
+       the app's own activation, so this browser stays activated afterwards. -->
+  <div id="keySheet" class="sheet hidden">
+    <div>
+      <h2>Use your saved signature</h2>
+      <p>This browser does not have your signature yet. Enter your licence key
+        once and the signature saved with it will be used here — now and for
+        every link you open in this browser later.</p>
+      <div id="keyMsg"></div>
+      <input id="keyInput" type="text" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" placeholder="MSIG-XXXXX-XXXXX-…" />
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" id="keyCancel">Cancel</button>
+        <button id="keyGo">Use my signature</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Finish / consent -->
   <div id="finishSheet" class="sheet hidden">
     <div>

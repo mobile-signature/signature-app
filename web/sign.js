@@ -255,35 +255,25 @@ $('pages').addEventListener('click', async (e) => {
   if (!pageEl || e.target.closest('.field')) return;
 
   if (activeTool === 'mysignature') {
+    // Where the tap landed, as a fraction of the page, so the signature can
+    // still go exactly there after the key sheet below (the page may scroll).
+    const tapRect = pageEl.getBoundingClientRect();
+    const fx = (e.clientX - tapRect.left) / tapRect.width;
+    const fy = (e.clientY - tapRect.top) / tapRect.height;
     // The one-time read at page load can come back empty even though a
     // signature is saved (storage not ready yet, or saved in another tab after
     // this page opened), so look again at the moment it is actually needed.
     if (!savedSignature) savedSignature = await loadSavedSignature();
     if (!savedSignature) {
-      return toast(
-        savedSignatureUnreadable()
-          ? 'Your saved signature could not be read just now. Reload this page and try again.'
-          : 'No saved signature in this browser yet — add one from "My Signature" in the app (in this same browser), then come back to this link.',
-        5000,
-      );
+      if (savedSignatureUnreadable()) {
+        return toast('Your saved signature could not be read just now. Reload this page and try again.', 5000);
+      }
+      // Nothing in this browser and no account copy reachable — usually a link
+      // opened in a different browser from the app. Let the signer unlock the
+      // signature saved with their licence instead of a dead end.
+      return openKeySheet(pageEl, fx, fy);
     }
-    const rect = pageEl.getBoundingClientRect();
-    const aspect = savedSignature.w / savedSignature.h;
-    const size = sizeForImage(rect, aspect);
-    pendingSpot = {
-      pageEl,
-      page: Number(pageEl.dataset.page),
-      x: clamp((e.clientX - rect.left) / rect.width - size.w / 2, 0, 1 - size.w),
-      y: clamp((e.clientY - rect.top) / rect.height - size.h / 2, 0, 1 - size.h),
-      ...size,
-    };
-    placeField('signature', savedSignature.dataUrl, { aspect });
-    // Unlike Sign/Text/Date (deliberately left active so several can be
-    // placed in a row), the saved signature is a single ready-made stamp —
-    // so switch the tool off after one placement to avoid an accidental
-    // second stamp landing on the next tap.
-    activeTool = null;
-    document.querySelectorAll('.tool').forEach((b) => b.classList.remove('active'));
+    placeSavedSignature(pageEl, fx, fy);
     return;
   }
 
@@ -310,6 +300,82 @@ $('pages').addEventListener('click', async (e) => {
 });
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+function placeSavedSignature(pageEl, fx, fy) {
+  const rect = pageEl.getBoundingClientRect();
+  const aspect = savedSignature.w / savedSignature.h;
+  const size = sizeForImage(rect, aspect);
+  pendingSpot = {
+    pageEl,
+    page: Number(pageEl.dataset.page),
+    x: clamp(fx - size.w / 2, 0, 1 - size.w),
+    y: clamp(fy - size.h / 2, 0, 1 - size.h),
+    ...size,
+  };
+  placeField('signature', savedSignature.dataUrl, { aspect });
+  // Unlike Sign/Text/Date (deliberately left active so several can be
+  // placed in a row), the saved signature is a single ready-made stamp —
+  // so switch the tool off after one placement to avoid an accidental
+  // second stamp landing on the next tap.
+  activeTool = null;
+  document.querySelectorAll('.tool').forEach((b) => b.classList.remove('active'));
+}
+
+/* --------------------------------------- saved signature via licence key */
+
+let keyTap = null; // { pageEl, fx, fy } — where to place it once unlocked
+
+function openKeySheet(pageEl, fx, fy) {
+  keyTap = { pageEl, fx, fy };
+  $('keyMsg').innerHTML = '';
+  $('keyInput').value = '';
+  show($('keySheet'), true);
+  setTimeout(() => $('keyInput').focus(), 50);
+}
+
+$('keyCancel').addEventListener('click', () => {
+  keyTap = null;
+  show($('keySheet'), false);
+});
+
+$('keyGo').addEventListener('click', async () => {
+  const licenseKey = $('keyInput').value.trim();
+  if (!licenseKey) return $('keyInput').focus();
+  const keyErr = (text) => { $('keyMsg').innerHTML = `<div class="msg err">${esc(text)}</div>`; };
+
+  $('keyGo').disabled = true;
+  $('keyGo').textContent = 'Checking…';
+  try {
+    // The app's own activation: same key check, rate limit, revocation and
+    // expiry rules as activating a device in the app. The key itself is never
+    // stored — the server answers with the usual HttpOnly activation cookie.
+    const res = await fetch('/api/activation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ licenseKey }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return keyErr(data.error || 'That licence key was not accepted.');
+
+    const sig = await loadSavedSignature();
+    if (!sig) {
+      return keyErr('No signature is saved with this licence key yet. Open the app once on the computer where ' +
+        'you added it (it is then copied to your licence automatically), or add it under "My Signature", ' +
+        'then tap Use my signature again.');
+    }
+    savedSignature = sig;
+    show($('keySheet'), false);
+    if (keyTap && document.contains(keyTap.pageEl)) placeSavedSignature(keyTap.pageEl, keyTap.fx, keyTap.fy);
+    keyTap = null;
+    toast('Your saved signature is now ready in this browser.', 3000);
+  } catch {
+    keyErr('Could not reach the server. Check the connection and try again.');
+  } finally {
+    $('keyGo').disabled = false;
+    $('keyGo').textContent = 'Use my signature';
+  }
+});
 
 /* ------------------------------------------------------------- pen markup */
 

@@ -990,6 +990,11 @@ $('destReset').addEventListener('click', async () => {
 
 /* ----------------------------------------------------------- my signature */
 
+// Loaded once when the app opens, so a signature saved only in this browser
+// is copied to the licence (create-only) without waiting for someone to open
+// "My Signature" — that copy is what signing links in other browsers use.
+loadSavedSignature().catch(() => {});
+
 async function renderMySignature() {
   const sig = await loadSavedSignature();
   show($('mySigPreviewWrap'), Boolean(sig));
